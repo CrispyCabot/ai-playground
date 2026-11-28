@@ -15,3 +15,4 @@ export function roadCenter(k: number): number {
 export function blockCenter(i: number): number {
   return -CITY_HALF + ROAD_WIDTH + BLOCK_SIZE / 2 + i * (BLOCK_SIZE + ROAD_WIDTH);
 }
+export const SOUTH_GATE: [number, number] = [-6, 6];

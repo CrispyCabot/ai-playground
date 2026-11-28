@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Avatar } from './Avatar.js';
+import { Ballpark } from './ballpark/Ballpark.js';
+import type { BallparkHud } from './ballpark/BallparkHud.js';
 import { CameraRig } from './CameraRig.js';
 import { City } from './City.js';
 import { ColliderGrid } from './ColliderGrid.js';
@@ -43,6 +45,7 @@ export class Game {
   readonly input: Input;
   night = false;
   onPrompt: (text: string) => void = () => {};
+  onBallpark: (hud: BallparkHud) => void = () => {};
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
@@ -50,7 +53,9 @@ export class Game {
   private readonly city = new City();
   private readonly traffic = new Traffic();
   private readonly fleet = new Fleet();
-  private readonly grid = new ColliderGrid(this.city.colliders);
+  private readonly ballpark = new Ballpark();
+  private readonly grid = new ColliderGrid([...this.city.colliders, ...this.ballpark.colliders]);
+  private ballparkHud = '';
   private driving: Vehicle | null = null;
   private prompt = '';
   private readonly world: VehicleWorld = {
@@ -87,7 +92,7 @@ export class Game {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
-    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.fleet.group, this.traffic.group, this.avatar.root);
+    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.ballpark.group, this.fleet.group, this.traffic.group, this.avatar.root);
     this.setNight(false);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -145,9 +150,20 @@ export class Game {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Picks an option on the ballpark board, for touch screens and clicks. */
+  chooseBoard(option: number) {
+    this.ballpark.choose(option);
+  }
+
+  closeBoard() {
+    this.ballpark.closeBoard();
+  }
+
   private step(dt: number) {
     const look = this.input.takeLook();
-    this.rig.look(look.x, look.y, 0.0025);
+    if (!this.ballpark.inStance) this.rig.look(look.x, look.y, 0.0025);
+    const digit = this.input.takeDigit();
+    if (digit !== null) this.ballpark.choose(digit);
     this.rig.zoom(this.input.takeZoom());
     const interact = this.input.takeInteract();
 
@@ -159,6 +175,13 @@ export class Game {
     this.sun.position.copy(position).add(SUN_OFFSET);
     this.sun.target.position.copy(position);
     this.renderer.render(this.scene, this.camera);
+
+    const hud = this.ballpark.hud(Math.round(this.ballpark.charge * 50) / 50);
+    const key = JSON.stringify(hud);
+    if (key !== this.ballparkHud) {
+      this.ballparkHud = key;
+      this.onBallpark(hud);
+    }
   }
 
   private stepWalking(dt: number, interact: boolean) {
@@ -168,28 +191,44 @@ export class Game {
 
     const { position } = this.player;
     this.traffic.update(dt, [new THREE.Vector2(position.x, position.z), ...this.fleet.live.flatMap((vehicle) => vehicle.points())]);
-    const colliders = this.nearbyColliders(position.x, position.z, 6);
+    const moving = move.x * move.x + move.y * move.y > 0.16;
     const now = performance.now() / 1000;
-    this.player.update(
-      dt,
-      this.wish,
-      this.input.sprinting(),
-      this.input.crouching(),
-      (window) => this.input.takeJump(now, window),
-      colliders,
-    );
+    if (this.ballpark.inStance && !moving) this.input.takeJump(now, 0);
+    else {
+      const colliders = [...this.nearbyColliders(position.x, position.z, 6), ...this.ballpark.blockers()];
+      this.player.update(
+        dt,
+        this.wish,
+        this.input.sprinting(),
+        this.input.crouching(),
+        (window) => this.input.takeJump(now, window),
+        colliders,
+      );
+    }
+
+    const park = this.ballpark.update(dt, this.player, this.avatar, interact, moving, this.input.swinging());
+    if (park.stance) this.player.placeAt(park.stance.spot, park.stance.heading);
 
     const { velocity } = this.player;
     this.avatar.root.position.copy(position);
     this.avatar.root.rotation.y = this.player.heading;
     this.avatar.update(dt, Math.hypot(velocity.x, velocity.z), this.player.crouching, !this.player.onGround);
 
-    const nearest = this.player.onGround ? this.fleet.nearest(position.x, position.z) : null;
-    if (nearest && interact) {
+    const free = !park.prompt && !this.ballpark.holdingBat;
+    const nearest = free && this.player.onGround ? this.fleet.nearest(position.x, position.z) : null;
+    if (nearest && interact && !park.used) {
       this.enter(nearest);
       return;
     }
-    this.setPrompt(nearest ? `E  Drive the ${nearest.spec.name}` : '');
+    this.setPrompt(park.prompt || (nearest ? `E  Drive the ${nearest.spec.name}` : ''));
+
+    if (park.stance) {
+      this.rig.yaw += Math.atan2(Math.sin(Math.PI - this.rig.yaw), Math.cos(Math.PI - this.rig.yaw)) * Math.min(1, dt * 6);
+      this.rig.pitch += (0.1 - this.rig.pitch) * Math.min(1, dt * 6);
+      this.rig.scale = 0.65;
+      this.rig.update(dt, park.stance.focus, this.player.height, this.grid.near(position.x, position.z, 16));
+      return;
+    }
     this.rig.scale = 1;
     this.rig.update(dt, position, this.player.height, this.grid.near(position.x, position.z, 16));
   }

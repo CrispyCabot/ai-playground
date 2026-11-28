@@ -3,7 +3,7 @@ import type { TouchControlsProps } from './TouchControlsProps.js';
 
 const STICK_RADIUS = 46;
 
-export function TouchControls({ input }: TouchControlsProps) {
+export function TouchControls({ input, batting }: TouchControlsProps) {
   const stick = useRef<HTMLDivElement>(null);
   const lookPointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
@@ -66,6 +66,17 @@ export function TouchControls({ input }: TouchControlsProps) {
         <div className="touch-stick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
       <div className="touch-buttons">
+        {batting && (
+          <button
+            type="button"
+            className="touch-button touch-button--swing"
+            onPointerDown={() => (input.touchSwing = true)}
+            onPointerUp={() => (input.touchSwing = false)}
+            onPointerCancel={() => (input.touchSwing = false)}
+          >
+            Swing
+          </button>
+        )}
         <button
           type="button"
           className={`touch-button${sprint ? ' touch-button--active' : ''}`}

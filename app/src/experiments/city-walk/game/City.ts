@@ -7,6 +7,7 @@ import {
   PARK_BLOCK,
   PLAZA_BLOCK,
   ROAD_WIDTH,
+  SOUTH_GATE,
   blockCenter,
   roadCenter,
 } from './layout.js';
@@ -446,9 +447,13 @@ export class City {
   private buildBoundary() {
     const edge = CITY_HALF + 0.4;
     const length = CITY_HALF * 2 + 1.6;
+    const [gateWest, gateEast] = SOUTH_GATE;
+    const westLength = gateWest + edge + 0.8;
+    const eastLength = edge + 0.8 - gateEast;
     const walls: [number, number, number, number][] = [
       [0, -edge, length, 0.8],
-      [0, edge, length, 0.8],
+      [gateWest - westLength / 2, edge, westLength, 0.8],
+      [gateEast + eastLength / 2, edge, eastLength, 0.8],
       [-edge, 0, 0.8, length],
       [edge, 0, 0.8, length],
     ];
@@ -462,6 +467,7 @@ export class City {
       const side = n % 4;
       const x = side < 2 ? along : side === 2 ? -out : out;
       const z = side < 2 ? (side === 0 ? -out : out) : along;
+      if (side === 1 && Math.abs(x) < 75) continue;
       this.trees.push(new THREE.Vector3(x, 0, z));
     }
   }

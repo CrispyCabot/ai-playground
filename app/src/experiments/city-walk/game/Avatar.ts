@@ -1,15 +1,20 @@
 import * as THREE from 'three';
+import type { AvatarLook } from './AvatarLook.js';
 
 const THIGH = 0.45;
 const SHIN = 0.45;
 const STAND_HIPS = 0.95;
 const CROUCH_HIPS = 0.55;
 
-const skin = new THREE.MeshStandardMaterial({ color: '#d9a982', roughness: 0.8 });
-const shirt = new THREE.MeshStandardMaterial({ color: '#2f8f83', roughness: 0.8 });
-const pants = new THREE.MeshStandardMaterial({ color: '#2c3440', roughness: 0.9 });
-const shoes = new THREE.MeshStandardMaterial({ color: '#efeae0', roughness: 0.7 });
-const hair = new THREE.MeshStandardMaterial({ color: '#3b2a1e', roughness: 0.9 });
+const DEFAULT_LOOK: AvatarLook = { skin: '#d9a982', shirt: '#2f8f83', pants: '#2c3440', shoes: '#efeae0', hair: '#3b2a1e' };
+
+interface Materials {
+  skin: THREE.Material;
+  shirt: THREE.Material;
+  pants: THREE.Material;
+  shoes: THREE.Material;
+  hair: THREE.Material;
+}
 
 function limb(width: number, length: number, depth: number, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, length, depth).translate(0, -length / 2, 0), material);
@@ -28,7 +33,7 @@ class Leg {
   readonly hip: THREE.Group;
   readonly knee: THREE.Group;
 
-  constructor(parent: THREE.Object3D, side: number) {
+  constructor(parent: THREE.Object3D, side: number, { pants, shoes }: Materials) {
     this.hip = joint(parent, side * 0.13, 0);
     this.hip.add(limb(0.19, THIGH, 0.22, pants));
     this.knee = joint(this.hip, 0, -THIGH);
@@ -49,7 +54,7 @@ class Arm {
   readonly shoulder: THREE.Group;
   readonly elbow: THREE.Group;
 
-  constructor(parent: THREE.Object3D, side: number) {
+  constructor(parent: THREE.Object3D, side: number, { shirt, skin }: Materials) {
     this.shoulder = joint(parent, side * 0.32, 0.56);
     this.shoulder.add(limb(0.14, 0.3, 0.15, shirt));
     this.elbow = joint(this.shoulder, 0, -0.3);
@@ -74,8 +79,22 @@ export class Avatar {
   private air = 0;
   private move = 0;
   private time = 0;
+  /** Where a carried prop goes: the right hand, pointing down and a little forward. */
+  readonly hand: THREE.Group;
+  /** Where a bat sits while batting: in front of the chest, turned by batting(). */
+  readonly grip = new THREE.Group();
+  private batPose: { angle: number; lift: number } | null = null;
+  private throwT: number | null = null;
 
-  constructor() {
+  constructor(look: AvatarLook = DEFAULT_LOOK) {
+    const materials: Materials = {
+      skin: new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.8 }),
+      shirt: new THREE.MeshStandardMaterial({ color: look.shirt, roughness: 0.8 }),
+      pants: new THREE.MeshStandardMaterial({ color: look.pants, roughness: 0.9 }),
+      shoes: new THREE.MeshStandardMaterial({ color: look.shoes, roughness: 0.7 }),
+      hair: new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 }),
+    };
+    const { skin, shirt, hair } = materials;
     this.root.add(this.hips);
     this.hips.add(this.torso);
 
@@ -93,8 +112,23 @@ export class Avatar {
       this.torso.add(part);
     }
 
-    this.legs = [new Leg(this.hips, 1), new Leg(this.hips, -1)];
-    this.arms = [new Arm(this.torso, 1), new Arm(this.torso, -1)];
+    this.legs = [new Leg(this.hips, 1, materials), new Leg(this.hips, -1, materials)];
+    this.arms = [new Arm(this.torso, 1, materials), new Arm(this.torso, -1, materials)];
+    this.hand = joint(this.arms[1].elbow, 0, -0.24, 0.02);
+    this.hand.rotation.x = 1.25;
+    this.grip.position.set(-0.08, 0.42, 0.28);
+    this.grip.rotation.order = 'YXZ';
+    this.hips.add(this.grip);
+  }
+
+  /** angle turns the bat round the body (0 points it at the plate), lift raises it; null ends batting. */
+  batting(pose: { angle: number; lift: number } | null) {
+    this.batPose = pose;
+  }
+
+  /** Throwing motion from 0 (set) to 1 (follow-through); null ends it. */
+  throwing(t: number | null) {
+    this.throwT = t;
   }
 
   /** speed is horizontal metres per second; crouching and airborne blend the pose. */
@@ -130,5 +164,26 @@ export class Avatar {
       const side = index === 0 ? 1 : -1;
       arm.pose(swing, side * (0.08 + this.air * 0.5), -0.25 - this.move * 0.35 - sprint * 0.5);
     });
+
+    const bat = this.batPose;
+    this.grip.visible = bat !== null;
+    if (bat) {
+      this.grip.rotation.set(-bat.lift, bat.angle, 0);
+      this.torso.rotation.y = THREE.MathUtils.clamp(bat.angle * 0.35, -0.7, 0.8);
+      this.arms.forEach((arm, index) => arm.pose(-1.25 + bat.lift * 0.4, index === 0 ? -0.45 : 0.35, -0.5));
+    } else this.torso.rotation.y = 0;
+
+    const t = this.throwT;
+    if (t !== null) {
+      const [glove, pitching] = this.arms;
+      const [front, back] = this.legs;
+      const reach = t < 0.55 ? (t / 0.55) * 2.8 : t < 0.75 ? 2.8 - ((t - 0.55) / 0.2) * 4.4 : -1.6 + ((t - 0.75) / 0.25) * 1;
+      pitching.pose(reach, -0.25, -0.4);
+      glove.pose(t < 0.6 ? -1.3 : -0.4, 0.3, -1.2);
+      const lift = Math.sin(Math.min(1, t / 0.6) * Math.PI) * 1.3;
+      front.pose(-lift, lift * 1.2);
+      back.pose(t > 0.7 ? 0.5 : 0, t > 0.7 ? 0.6 : 0);
+      this.torso.rotation.x = t > 0.55 && t < 0.9 ? 0.45 : 0.05;
+    }
   }
 }
