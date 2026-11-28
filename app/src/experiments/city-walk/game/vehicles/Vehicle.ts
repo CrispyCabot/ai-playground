@@ -11,6 +11,9 @@ const REVERSE_SPEED = 8;
 const BRAKE = 16;
 const COAST = 2.5;
 const MAX_JACKKNIFE = 1.35;
+const DRIFT_SPEED = 5;
+const HANDBRAKE_DRAG = 4;
+const DRIFT_YAW = 3;
 
 interface Slice {
   z0: number;
@@ -41,6 +44,10 @@ export class Vehicle {
   trailerHeading = 0;
   speed = 0;
   steer = 0;
+  /** Sideways speed, to the left, while the rear end is sliding. */
+  slip = 0;
+  /** How well the tyres hold the road: 1 is full grip, lower while the handbrake breaks the rear loose. */
+  traction = 1;
   readonly colliders: THREE.Box3[] = [];
   readonly height: number;
   object: THREE.Group | null = null;
@@ -156,29 +163,66 @@ export class Vehicle {
     this.steering.length = 0;
   }
 
+  /** The direction the body is actually travelling, between where it points and where it slides. */
+  get travelHeading(): number {
+    return this.heading + Math.atan2(this.slip, Math.max(2, Math.abs(this.speed)));
+  }
+
+  stop() {
+    this.speed = 0;
+    this.steer = 0;
+    this.slip = 0;
+    this.traction = 1;
+  }
+
   drive(dt: number, control: Drive, world: VehicleWorld) {
     const { spec } = this;
     const before = { x: this.x, z: this.z, y: this.y, heading: this.heading, trailerHeading: this.trailerHeading };
+    const drifting = control.handbrake && Math.abs(this.speed) > DRIFT_SPEED;
 
-    if (control.handbrake) this.speed = approach(this.speed, 0, BRAKE * 1.2 * dt);
-    else if (control.throttle > 0.05) {
-      this.speed = this.speed < -0.3 ? approach(this.speed, 0, BRAKE * dt) : this.speed + spec.acceleration * control.throttle * dt;
-    } else if (control.throttle < -0.05) {
-      this.speed = this.speed > 0.3 ? approach(this.speed, 0, BRAKE * dt) : this.speed + spec.acceleration * 0.6 * control.throttle * dt;
-    } else this.speed = approach(this.speed, 0, COAST * dt);
+    if (control.handbrake && !drifting) this.speed = approach(this.speed, 0, BRAKE * 1.2 * dt);
+    else {
+      if (control.throttle > 0.05) {
+        this.speed = this.speed < -0.3 ? approach(this.speed, 0, BRAKE * dt) : this.speed + spec.acceleration * control.throttle * dt;
+      } else if (control.throttle < -0.05) {
+        this.speed = this.speed > 0.3 ? approach(this.speed, 0, BRAKE * dt) : this.speed + spec.acceleration * 0.6 * control.throttle * dt;
+      } else this.speed = approach(this.speed, 0, COAST * dt);
+      if (drifting) this.speed = approach(this.speed, 0, HANDBRAKE_DRAG * dt);
+    }
     this.speed = THREE.MathUtils.clamp(this.speed, -REVERSE_SPEED, spec.maxSpeed);
     this.speed -= this.speed * Math.abs(this.speed) * 0.0009 * dt;
 
+    const looseness = THREE.MathUtils.clamp((14 - spec.length) / 9, 0.3, 1);
+    const powerSlide = control.throttle > 0.5 && Math.abs(control.steer) > 0.5;
+    if (drifting) this.traction = approach(this.traction, 1 - 0.85 * looseness, 6 * dt);
+    else this.traction = approach(this.traction, 1, (powerSlide ? 0.7 : 2) * dt);
+    const loose = 1 - this.traction;
+
     const grip = 1 / (1 + Math.abs(this.speed) / 14);
-    this.steer = approach(this.steer, -control.steer * spec.maxSteer * grip, 3 * dt);
+    this.steer = approach(this.steer, -control.steer * spec.maxSteer * grip, (3 + 3 * loose) * dt);
 
     const rear = spec.rearAxles.reduce((sum, axle) => sum + axle, 0) / spec.rearAxles.length;
     const wheelbase = spec.frontAxle - rear;
-    const rx = this.x + Math.sin(this.heading) * rear + Math.sin(this.heading) * this.speed * dt;
-    const rz = this.z + Math.cos(this.heading) * rear + Math.cos(this.heading) * this.speed * dt;
-    this.heading += ((this.speed * Math.tan(this.steer)) / wheelbase) * dt;
-    this.x = rx - Math.sin(this.heading) * rear;
-    this.z = rz - Math.cos(this.heading) * rear;
+    const bicycle = (this.speed * Math.tan(this.steer)) / wheelbase;
+    let yaw = bicycle * (1 + 0.9 * loose);
+    if (loose > 0.01) yaw = THREE.MathUtils.clamp(yaw, -Math.max(Math.abs(bicycle), DRIFT_YAW), Math.max(Math.abs(bicycle), DRIFT_YAW));
+    const turn = yaw * dt;
+
+    const pivot = THREE.MathUtils.lerp(rear, spec.frontAxle, 0.7 * loose);
+    const fx = Math.sin(this.heading);
+    const fz = Math.cos(this.heading);
+    const px = this.x + fx * pivot + (fx * this.speed + fz * this.slip) * dt;
+    const pz = this.z + fz * pivot + (fz * this.speed - fx * this.slip) * dt;
+    this.heading += turn;
+    this.x = px - Math.sin(this.heading) * pivot;
+    this.z = pz - Math.cos(this.heading) * pivot;
+
+    const kept = turn * loose;
+    const forward = this.speed;
+    this.speed = forward * Math.cos(kept) + this.slip * Math.sin(kept);
+    this.slip = -forward * Math.sin(kept) + this.slip * Math.cos(kept);
+    this.slip *= Math.exp(-THREE.MathUtils.lerp(1.2, 14, this.traction) * dt);
+    if (Math.abs(this.slip) < 0.02) this.slip = 0;
 
     const trailer = spec.trailer;
     if (trailer) {
@@ -193,6 +237,7 @@ export class Vehicle {
     if (world.blocked(this)) {
       Object.assign(this, before);
       this.speed = Math.abs(this.speed) > 2 ? -this.speed * 0.25 : 0;
+      this.slip *= -0.2;
     }
 
     for (const wheel of this.spinning) wheel.rotation.x += (this.speed * dt) / spec.wheelRadius;

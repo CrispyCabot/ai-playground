@@ -24,6 +24,7 @@ export class Input {
   touchBrake = false;
   touchSwing = false;
   onToggleNight: () => void = () => {};
+  onToggleMap: () => void = () => {};
 
   constructor(private readonly element: HTMLElement) {
     window.addEventListener('keydown', this.keyDown);
@@ -132,6 +133,7 @@ export class Input {
       if (!event.repeat) this.pressJump();
     }
     if (event.code === 'KeyN' && !event.repeat) this.onToggleNight();
+    if (event.code === 'KeyM' && !event.repeat) this.onToggleMap();
     if ((event.code === 'KeyE' || event.code === 'KeyF') && !event.repeat) this.pressInteract();
     const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
     if (digit && !event.repeat) this.digit = Number(digit);

@@ -14,9 +14,10 @@ each one opens at `/<slug>`.
 - **City Walk** (`/city-walk`): a third-person walk around a small city, built
   with Three.js. Walk, sprint, jump and crouch, get into any parked car, SUV,
   pickup, box truck, bus or semi (with or without a trailer) and drive it,
-  with traffic that stops for you and a day and night toggle. Through the
-  south gate is a dirt ballpark with a 250 ft fence: pick up the bat, start
-  batting practice from the board and time your swings for a home run.
+  with traffic that stops for you, handbrake drifting, a minimap with a
+  compass and a day and night toggle. Just south of the park is a dirt
+  ballpark filling a city lot: pick up the bat, start batting practice from
+  the board and time your swings for a home run.
 
 ## Developing
 

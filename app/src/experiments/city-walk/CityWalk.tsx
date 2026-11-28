@@ -9,12 +9,13 @@ const KEYS: [string, string][] = [
   ['W A S D', 'Walk, or drive and steer'],
   ['Mouse', 'Look around'],
   ['Shift', 'Sprint'],
-  ['Space', 'Jump, or handbrake when driving'],
+  ['Space', 'Jump, or handbrake and drift when driving'],
   ['C', 'Crouch (hold)'],
   ['E', 'Get in or out, pick up or set down the bat, read the board'],
   ['Left click', 'Hold to load a swing, let go to swing'],
   ['1', 'Pick an option on the board'],
   ['Wheel', 'Zoom the camera'],
+  ['M', 'Minimap on or off'],
   ['N', 'Day or night'],
   ['Esc', 'Pause'],
 ];
@@ -30,6 +31,8 @@ export default function CityWalk() {
   const [park, setPark] = useState<BallparkHud | null>(null);
   const [call, setCall] = useState('');
   const [homeRun, setHomeRun] = useState<number | null>(null);
+  const [mapOn, setMapOn] = useState(true);
+  const map = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const element = container.current;
@@ -39,6 +42,7 @@ export default function CityWalk() {
       instance.setNight(!instance.night);
       setNight(instance.night);
     };
+    instance.input.onToggleMap = () => setMapOn((on) => !on);
     instance.onPrompt = setPrompt;
     instance.onBallpark = setPark;
     instance.start();
@@ -59,6 +63,10 @@ export default function CityWalk() {
       document.title = 'AI Playground';
     };
   }, []);
+
+  useEffect(() => {
+    game?.setMinimap(playing && mapOn ? map.current : null);
+  }, [game, playing, mapOn]);
 
   const callId = park?.callId ?? 0;
   useEffect(() => {
@@ -113,11 +121,15 @@ export default function CityWalk() {
           <p>{touchDevice ? 'Tap Use to close.' : 'Press E to close.'}</p>
         </div>
       )}
+      {playing && mapOn && <canvas className="game__map" ref={map} aria-label="Minimap" />}
       <div className="game__hud">
         <Link className="game__chip" to="/">
           AI Playground
         </Link>
         <span className="game__spacer" />
+        <button type="button" className="game__chip" onClick={() => setMapOn((on) => !on)}>
+          {mapOn ? 'Hide map' : 'Map'}
+        </button>
         <button type="button" className="game__chip" onClick={toggleNight}>
           {night ? 'Day' : 'Night'}
         </button>
@@ -127,9 +139,9 @@ export default function CityWalk() {
           <div className="game__card">
             <h1>City Walk</h1>
             <p>
-              Explore the city on foot, or walk up to any parked car, truck or bus and drive it away. Traffic stops when
-              you get in its way. Through the gate in the south wall there is a ballpark: grab the bat, read the board and
-              take batting practice.
+              Explore the city on foot, or walk up to any parked car, truck or bus and drive it away. Hold the handbrake
+              in a turn to drift. Traffic stops when you get in its way. The ballpark fills the blocks just south of the
+              park: grab the bat, read the board and take batting practice.
             </p>
             {!touchDevice && (
               <dl className="game__keys">

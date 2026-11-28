@@ -6,11 +6,13 @@ import { CameraRig } from './CameraRig.js';
 import { City } from './City.js';
 import { ColliderGrid } from './ColliderGrid.js';
 import { Input } from './Input.js';
+import { Minimap } from './Minimap.js';
 import { Player } from './Player.js';
 import { Traffic } from './Traffic.js';
 import { Fleet } from './vehicles/Fleet.js';
 import { rearReach } from './vehicles/kinds.js';
 import { boxRect, rectsOverlap } from './vehicles/rectMath.js';
+import { SkidMarks } from './vehicles/SkidMarks.js';
 import type { Vehicle } from './vehicles/Vehicle.js';
 import type { VehicleWorld } from './vehicles/VehicleWorld.js';
 
@@ -18,6 +20,8 @@ const DAY = { top: '#5e9fd6', bottom: '#e9dcc6', fog: '#d9d6cc', sky: 1.1, sun: 
 const NIGHT = { top: '#060b1a', bottom: '#1d2740', fog: '#141b2c', sky: 0.18, sun: 0.25, sunColor: '#9fb4ff' };
 const SUN_OFFSET = new THREE.Vector3(-40, 70, 30);
 const EXIT_SPEED = 4;
+const MAP_RANGE = 70;
+const DRIVING_MAP_RANGE = 110;
 
 function skyDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
@@ -55,6 +59,8 @@ export class Game {
   private readonly fleet = new Fleet();
   private readonly ballpark = new Ballpark();
   private readonly grid = new ColliderGrid([...this.city.colliders, ...this.ballpark.colliders]);
+  private readonly minimap = new Minimap(this.city.colliders);
+  private readonly skids = new SkidMarks();
   private ballparkHud = '';
   private driving: Vehicle | null = null;
   private prompt = '';
@@ -92,7 +98,7 @@ export class Game {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
-    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.ballpark.group, this.fleet.group, this.traffic.group, this.avatar.root);
+    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.ballpark.group, this.fleet.group, this.traffic.group, this.skids.mesh, this.avatar.root);
     this.setNight(false);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -150,6 +156,11 @@ export class Game {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Where to draw the minimap, or null while it is hidden. */
+  setMinimap(canvas: HTMLCanvasElement | null) {
+    this.minimap.attach(canvas);
+  }
+
   /** Picks an option on the ballpark board, for touch screens and clicks. */
   chooseBoard(option: number) {
     this.ballpark.choose(option);
@@ -175,6 +186,16 @@ export class Game {
     this.sun.position.copy(position).add(SUN_OFFSET);
     this.sun.target.position.copy(position);
     this.renderer.render(this.scene, this.camera);
+    const driving = this.driving;
+    this.minimap.draw(
+      driving ? driving.x : position.x,
+      driving ? driving.z : position.z,
+      this.rig.yaw,
+      driving ? driving.heading : this.player.heading,
+      driving ? DRIVING_MAP_RANGE : MAP_RANGE,
+      [...this.fleet.all, ...this.traffic.vehicles],
+      driving,
+    );
 
     const hud = this.ballpark.hud(Math.round(this.ballpark.charge * 50) / 50);
     const key = JSON.stringify(hud);
@@ -190,6 +211,7 @@ export class Game {
     this.wish.set(forward.x * move.y - forward.y * move.x, forward.y * move.y + forward.x * move.x);
 
     const { position } = this.player;
+    this.skids.update(null);
     this.traffic.update(dt, [new THREE.Vector2(position.x, position.z), ...this.fleet.live.flatMap((vehicle) => vehicle.points())]);
     const moving = move.x * move.x + move.y * move.y > 0.16;
     const now = performance.now() / 1000;
@@ -238,11 +260,12 @@ export class Game {
     vehicle.drive(dt, { throttle: move.y, steer: move.x, handbrake: this.input.handbrake() }, this.world);
     this.traffic.update(dt, this.fleet.live.flatMap((other) => other.points()));
     this.player.position.set(vehicle.x, vehicle.y, vehicle.z);
+    this.skids.update(vehicle);
 
-    const slow = Math.abs(vehicle.speed) < EXIT_SPEED;
+    const slow = Math.hypot(vehicle.speed, vehicle.slip) < EXIT_SPEED;
     if (interact && slow && this.exit(vehicle)) return;
     this.setPrompt(slow ? 'E  Get out' : '');
-    this.rig.follow(vehicle.heading, dt);
+    this.rig.follow(vehicle.travelHeading, dt);
     this.rig.scale = THREE.MathUtils.clamp((vehicle.spec.length / 2 + rearReach(vehicle.spec)) / 4, 1.3, 3.5);
     this.rig.update(dt, this.player.position, vehicle.height, this.grid.near(vehicle.x, vehicle.z, 30));
   }
@@ -273,8 +296,7 @@ export class Game {
       if (this.player.fits(spot, colliders)) break;
       spot.set(vehicle.x, vehicle.y + vehicle.height, vehicle.z);
     }
-    vehicle.speed = 0;
-    vehicle.steer = 0;
+    vehicle.stop();
     this.driving = null;
     this.player.placeAt(spot, heading);
     this.avatar.root.visible = true;
