@@ -12,7 +12,7 @@ const env = {
 new MainStack(app, 'AiPlayground', {
   stackName: 'AiPlayground',
   env,
-  useCustomDomain: false,
+  useCustomDomain: true,
 });
 
 new BootstrapStack(app, 'AiPlaygroundBootstrap', {
