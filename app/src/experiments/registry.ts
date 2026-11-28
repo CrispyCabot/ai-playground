@@ -1,15 +1,14 @@
-import { lazy } from 'react';
-import cityWalkPreview from './city-walk/preview.svg';
 import type { Experiment } from './Experiment.js';
+import openWorldBaseballSimPreview from './open-world-baseball-sim/preview.svg';
 
 export const experiments: Experiment[] = [
   {
     slug: 'city-walk',
-    name: 'City Walk',
+    name: 'Open World Baseball Sim',
     summary:
-      'A small open-world city in third person. Walk, sprint, jump and crouch through streets, a park and traffic that stops for you.',
+      'Started here as City Walk and now has a site of its own: a 3D city to walk and drive around, with a ballpark where you buy batting practice and can buy the park.',
     tags: ['Three.js', '3D', 'Game'],
-    preview: cityWalkPreview,
-    component: lazy(() => import('./city-walk/CityWalk.js')),
+    preview: openWorldBaseballSimPreview,
+    movedTo: 'https://open-world-baseball-sim.chrisbridewell.dev',
   },
 ];

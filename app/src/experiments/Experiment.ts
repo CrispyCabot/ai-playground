@@ -6,5 +6,7 @@ export interface Experiment {
   summary: string;
   tags: string[];
   preview: string;
-  component: LazyExoticComponent<ComponentType>;
+  component?: LazyExoticComponent<ComponentType>;
+  /** Set once an experiment has moved out to a site of its own; its old route sends visitors there. */
+  movedTo?: string;
 }

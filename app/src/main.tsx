@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import './styles.css';
 import { experiments } from './experiments/registry.js';
 import { Home } from './routes/Home.js';
+import { MovedTo } from './routes/MovedTo.js';
 import { NotFound } from './routes/NotFound.js';
 
 const root = document.getElementById('root');
@@ -14,14 +15,20 @@ createRoot(root).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        {experiments.map(({ slug, component: Component }) => (
+        {experiments.map(({ slug, component: Component, movedTo }) => (
           <Route
             key={slug}
             path={`/${slug}`}
             element={
-              <Suspense fallback={<div className="loading">Loading</div>}>
-                <Component />
-              </Suspense>
+              movedTo ? (
+                <MovedTo href={movedTo} />
+              ) : Component ? (
+                <Suspense fallback={<div className="loading">Loading</div>}>
+                  <Component />
+                </Suspense>
+              ) : (
+                <NotFound />
+              )
             }
           />
         ))}
