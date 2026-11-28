@@ -1,0 +1,29 @@
+/* Every colour, font, radius and shadow lives here; styles.css names none. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #151614;
+  --surface: #1d1f1c;
+  --surface-sunken: #262924;
+  --overlay: rgb(21 22 20 / 0.78);
+
+  --text: #ecebe6;
+  --text-soft: #a19d92;
+
+  --border: #30332e;
+
+  --accent: #6fb39d;
+  --accent-hover: #8cc8b4;
+  --accent-ink: #10201a;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Manrope', var(--font-body);
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+}
