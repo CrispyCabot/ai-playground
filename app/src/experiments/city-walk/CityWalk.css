@@ -1,0 +1,184 @@
+.game {
+  --cw-overlay: rgb(21 22 20 / 0.78);
+  --cw-text: #ecebe6;
+  --cw-text-soft: #a19d92;
+  --cw-accent: #6fb39d;
+  --cw-accent-hover: #8cc8b4;
+  --cw-accent-ink: #10201a;
+  --cw-gold: #f2c14e;
+  --cw-radius: 12px;
+  --cw-radius-pill: 999px;
+}
+
+.game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game canvas {
+  display: block;
+}
+
+.game__hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.game__chip {
+  pointer-events: auto;
+  padding: 6px 12px;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-overlay);
+  color: var(--cw-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.game__chip:hover {
+  color: var(--cw-accent-hover);
+}
+
+.game__spacer {
+  flex: 1;
+}
+
+.game__panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.game__card {
+  max-width: 360px;
+  margin: 16px;
+  padding: 22px;
+  border-radius: var(--cw-radius);
+  background: var(--cw-overlay);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.game__card p {
+  margin: 0;
+  color: var(--cw-text-soft);
+  font-size: 0.92rem;
+}
+
+.game__keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.game__keys dt {
+  font-weight: 700;
+  color: var(--cw-text);
+}
+
+.game__keys dd {
+  margin: 0;
+  color: var(--cw-text-soft);
+}
+
+.touch-stick {
+  position: absolute;
+  left: 28px;
+  bottom: 28px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--cw-overlay);
+  opacity: 0.8;
+}
+
+.touch-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: var(--cw-accent);
+}
+
+.touch-buttons {
+  position: absolute;
+  right: 24px;
+  bottom: 28px;
+  display: flex;
+  gap: 12px;
+}
+
+.touch-button {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: none;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--cw-overlay);
+  color: var(--cw-text);
+}
+
+.touch-button--active {
+  background: var(--cw-accent);
+  color: var(--cw-accent-ink);
+}
+
+.game__prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-overlay);
+  color: var(--cw-text);
+  font-weight: 600;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.game__play {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px 22px;
+  border: none;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-accent);
+  color: var(--cw-accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.game__play:hover {
+  background: var(--cw-accent-hover);
+}
+
+.game__play:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

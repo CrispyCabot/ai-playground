@@ -5,6 +5,20 @@ comments (3 lines max), no emojis in files, one TypeScript interface per file,
 docs written as standalone documentation, and update this file and README.md
 at the end of a task. See README.md for setup and the one-time deploy steps.
 
+## Playground rules
+
+This site is a playground. Pull requests are merged as soon as checks pass,
+with no approval asked and no need to report the merge first; things breaking
+or being buggy is fine here.
+
+Experiments that work out may later move to a repo of their own, so each one
+must stay completely self-contained in `app/src/experiments/<slug>/`: its
+components, game code, styles (its own CSS file with its own `--<prefix>-`
+variables, not `theme.css` tokens or `styles.css` classes), preview image and
+assets all live in that folder. The only link outward is its entry in
+`registry.ts`. Nothing outside the folder may import from inside it, and it
+imports nothing from the rest of the app except `react-router`'s `Link` home.
+
 ## Shape
 
 npm workspaces: `app` (`@aip/app`, React 19, react-router v8, Vite, Three.js)
@@ -17,14 +31,17 @@ SPA, and the site is static.
   `React.lazy` component, so an experiment's code loads only when opened.
 - `app/src/main.tsx` builds one route per registry entry, plus `/` (the card
   grid in `routes/Home.tsx`) and a catch-all not-found page.
-- Styling: every colour, font and radius is a token in `app/src/theme.css`
-  (the dark palette shared with chrisbridewell.dev). `styles.css` names no
-  colours. Game overlays use the `.game*` and `.touch-*` classes.
+- Styling: the site shell's colours, fonts and radii are tokens in
+  `app/src/theme.css` (the dark palette shared with chrisbridewell.dev), and
+  `styles.css` names no colours. Each experiment styles itself from its own CSS
+  file (see Playground rules).
 
 ## City Walk (`app/src/experiments/city-walk/`)
 
 Plain Three.js driven from `CityWalk.tsx`, which mounts a `Game`, shows the
-start and pause card, and swaps in `TouchControls` on coarse-pointer devices.
+start and pause card and the interaction prompt, and swaps in `TouchControls`
+on coarse-pointer devices. `CityWalk.css` holds every style the experiment
+uses (`--cw-` variables), and `preview.svg` is its home-page card image.
 
 - `game/layout.ts`: the grid. 5x5 blocks of 40 m with 14 m roads; the centre
   block is the park and the block east of it is the plaza (crate climb, plank
@@ -42,11 +59,42 @@ start and pause card, and swaps in `TouchControls` on coarse-pointer devices.
   crouch and air.
 - `game/CameraRig.ts`: orbit camera that ray-casts against the colliders and
   pulls in when a wall is between it and the player.
-- `game/Traffic.ts`: cars on three rectangular loops in both directions,
-  driving on the right. Each car stops for the player or a car ahead in its
-  lane; their colliders are added to the player's each frame.
-- Controls: WASD or arrows, mouse with pointer lock, Shift sprint, Space jump,
-  C crouch (hold), wheel zoom, N day or night, Esc pause.
+- `game/ColliderGrid.ts`: the city's static colliders bucketed in 8 m cells,
+  so the player, camera and driven vehicle only test what is nearby.
+- `game/vehicles/`: every vehicle.
+  - `kinds.ts`: a `VehicleSpec` per kind (sedan, SUV, pickup, box truck, bus,
+    semi, semi with a box trailer). A body is a list of `BodyPart` boxes in
+    vehicle space (facing +Z, origin on the ground at the centre) with a
+    finish (paint, dark trim, chrome, cargo, glass, head or tail light), plus
+    axles, wheel radius, handling and a parking weight.
+  - `model.ts`: turns parts into one geometry per material layer, painting
+    with vertex colours so every vehicle shares four materials.
+  - `Vehicle.ts`: pose, oriented rects (`Rect`, `rectMath.ts` for the
+    separating-axis test) and AABB collider slices about 1.1 m long whose
+    heights follow the body, so the player can climb onto a hood or a trailer.
+    `drive()` is a kinematic bicycle model (steer angle eased and reduced with
+    speed) with a towed trailer that follows its kingpin and is clamped short
+    of a jackknife. A hit on a tall static box or another vehicle undoes the
+    step and bounces the speed back.
+  - `Fleet.ts`: parks vehicles along every curb by weighted kind (about 45%
+    filled), with a fixed showcase on the road south of the park: sedan, SUV,
+    pickup and box truck on the north side, semi and bus on the south side, and
+    a semi with a trailer one block east. `FleetMesh.ts` merges every parked
+    vehicle into one mesh per layer; getting into one zeroes its vertex range
+    and swaps in a live model with spinning, steering wheels, which stays live.
+- `game/Traffic.ts`: sedans, SUVs, pickups, box trucks and buses on three
+  rectangular loops in both directions, driving on the right. Each stops for
+  the player, any vehicle the player has driven and left in the lane, or a
+  vehicle ahead in its lane.
+- `Game.ts` runs walking or driving. Walking near a vehicle's cab shows a
+  prompt and E gets in; driving uses W and S for throttle and brake (reverse
+  once stopped), A and D to steer and Space as a handbrake. The camera pulls
+  back with the rig's length and swings behind it when the mouse is still. E
+  under 4 m/s gets out on the driver's side, else the other side, behind, in
+  front or on the roof.
+- Controls: WASD or arrows, mouse with pointer lock, Shift sprint, Space jump
+  or handbrake, C crouch (hold), E or F get in or out, wheel zoom, N day or
+  night, Esc pause. Touch adds a Use button.
 
 ## Infrastructure
 

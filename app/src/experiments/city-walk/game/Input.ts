@@ -15,9 +15,11 @@ export class Input {
   private lookY = 0;
   private zoomSteps = 0;
   private jumpAt = -Infinity;
+  private interact = false;
   private touchMove = { x: 0, y: 0 };
   touchSprint = false;
   touchCrouch = false;
+  touchBrake = false;
   onToggleNight: () => void = () => {};
 
   constructor(private readonly element: HTMLElement) {
@@ -79,6 +81,20 @@ export class Input {
     return steps;
   }
 
+  handbrake(): boolean {
+    return this.held.has('Space') || this.touchBrake;
+  }
+
+  takeInteract(): boolean {
+    const pressed = this.interact;
+    this.interact = false;
+    return pressed;
+  }
+
+  pressInteract() {
+    this.interact = true;
+  }
+
   pressJump() {
     this.jumpAt = performance.now() / 1000;
   }
@@ -98,6 +114,7 @@ export class Input {
       if (!event.repeat) this.pressJump();
     }
     if (event.code === 'KeyN' && !event.repeat) this.onToggleNight();
+    if ((event.code === 'KeyE' || event.code === 'KeyF') && !event.repeat) this.pressInteract();
     this.held.add(event.code);
   };
 

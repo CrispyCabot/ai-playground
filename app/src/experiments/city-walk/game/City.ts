@@ -5,7 +5,6 @@ import {
   CITY_HALF,
   CURB_HEIGHT,
   PARK_BLOCK,
-  PARKING_OFFSET,
   PLAZA_BLOCK,
   ROAD_WIDTH,
   blockCenter,
@@ -14,7 +13,7 @@ import {
 import { bake } from './bake.js';
 import { between, createRandom, pick, type Random } from './random.js';
 import { FACADE_BAYS, asphaltTexture, crateTexture, facadeTextures, grassTexture, pavementTexture } from './textures.js';
-import { CAR_COLORS, carColliders, carLightMaterials, createCar } from './vehicles.js';
+import { setVehicleNight } from './vehicles/model.js';
 
 const PALETTES: [string, string][] = [
   ['#c9b79c', '#e8e1d3'],
@@ -87,7 +86,6 @@ export class City {
     for (let i = 0; i < BLOCKS; i++) {
       for (let j = 0; j < BLOCKS; j++) this.buildBlock(i, j);
     }
-    this.buildParkedCars();
     this.buildBoundary();
     this.buildTrees();
     this.buildLamps();
@@ -97,9 +95,7 @@ export class City {
   setNight(night: boolean) {
     for (const material of this.facadeMaterials) material.emissiveIntensity = night ? 0.9 : 0;
     this.lampMaterial.emissiveIntensity = night ? 3 : 0.15;
-    const [head, tail] = carLightMaterials;
-    if (head) head.emissiveIntensity = night ? 2 : 0.4;
-    if (tail) tail.emissiveIntensity = night ? 1.5 : 0.3;
+    setVehicleNight(night);
   }
 
   private add<T extends THREE.Object3D>(object: T, shadows = true): T {
@@ -445,28 +441,6 @@ export class City {
     this.add(bench);
     const sideways = Math.abs(Math.sin(rotation)) > 0.5;
     this.solid(x, z, sideways ? 0.55 : 1.8, sideways ? 1.8 : 0.55, CURB_HEIGHT, CURB_HEIGHT + 0.5);
-  }
-
-  private buildParkedCars() {
-    for (let k = 0; k <= BLOCKS; k++) {
-      for (let i = 0; i < BLOCKS; i++) {
-        for (let t = -14; t <= 14; t += 7) {
-          for (const side of [-1, 1]) {
-            for (const alongX of [true, false]) {
-              if (this.random() > 0.22) continue;
-              const along = blockCenter(i) + t;
-              const across = roadCenter(k) + side * PARKING_OFFSET;
-              const position = alongX ? new THREE.Vector3(along, 0, across) : new THREE.Vector3(across, 0, along);
-              const car = createCar(pick(this.random, CAR_COLORS));
-              car.position.copy(position);
-              car.rotation.y = alongX ? side * (Math.PI / 2) : side > 0 ? Math.PI : 0;
-              this.add(car);
-              this.colliders.push(...carColliders(position, alongX));
-            }
-          }
-        }
-      }
-    }
   }
 
   private buildBoundary() {

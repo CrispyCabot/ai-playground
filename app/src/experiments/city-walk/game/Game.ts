@@ -2,13 +2,20 @@ import * as THREE from 'three';
 import { Avatar } from './Avatar.js';
 import { CameraRig } from './CameraRig.js';
 import { City } from './City.js';
+import { ColliderGrid } from './ColliderGrid.js';
 import { Input } from './Input.js';
 import { Player } from './Player.js';
 import { Traffic } from './Traffic.js';
+import { Fleet } from './vehicles/Fleet.js';
+import { rearReach } from './vehicles/kinds.js';
+import { boxRect, rectsOverlap } from './vehicles/rectMath.js';
+import type { Vehicle } from './vehicles/Vehicle.js';
+import type { VehicleWorld } from './vehicles/VehicleWorld.js';
 
 const DAY = { top: '#5e9fd6', bottom: '#e9dcc6', fog: '#d9d6cc', sky: 1.1, sun: 2.4, sunColor: '#fff1dc' };
 const NIGHT = { top: '#060b1a', bottom: '#1d2740', fog: '#141b2c', sky: 0.18, sun: 0.25, sunColor: '#9fb4ff' };
 const SUN_OFFSET = new THREE.Vector3(-40, 70, 30);
+const EXIT_SPEED = 4;
 
 function skyDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
@@ -35,12 +42,21 @@ function skyDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
 export class Game {
   readonly input: Input;
   night = false;
+  onPrompt: (text: string) => void = () => {};
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
   private readonly rig = new CameraRig(this.camera);
   private readonly city = new City();
   private readonly traffic = new Traffic();
+  private readonly fleet = new Fleet();
+  private readonly grid = new ColliderGrid(this.city.colliders);
+  private driving: Vehicle | null = null;
+  private prompt = '';
+  private readonly world: VehicleWorld = {
+    blocked: (vehicle) => this.vehicleBlocked(vehicle),
+    ground: (x, z, y) => this.groundAt(x, z, y),
+  };
   private readonly avatar = new Avatar();
   private readonly player: Player;
   private readonly sky = skyDome();
@@ -63,13 +79,15 @@ export class Game {
     this.input.onToggleNight = () => this.setNight(!this.night);
 
     this.player = new Player(this.city.spawn);
+    this.player.heading = 0;
+    this.rig.yaw = Math.PI;
     this.scene.fog = this.fog;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
-    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.traffic.group, this.avatar.root);
+    this.scene.add(this.sky, this.hemisphere, this.sun, this.sun.target, this.city.group, this.fleet.group, this.traffic.group, this.avatar.root);
     this.setNight(false);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -131,13 +149,26 @@ export class Game {
     const look = this.input.takeLook();
     this.rig.look(look.x, look.y, 0.0025);
     this.rig.zoom(this.input.takeZoom());
+    const interact = this.input.takeInteract();
 
+    if (this.driving) this.stepDriving(dt, this.driving, interact);
+    else this.stepWalking(dt, interact);
+
+    const { position } = this.player;
+    this.sky.position.copy(this.camera.position);
+    this.sun.position.copy(position).add(SUN_OFFSET);
+    this.sun.target.position.copy(position);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private stepWalking(dt: number, interact: boolean) {
     const move = this.input.move();
     const forward = this.rig.forward();
     this.wish.set(forward.x * move.y - forward.y * move.x, forward.y * move.y + forward.x * move.x);
 
-    this.traffic.update(dt, this.player.position);
-    const colliders = [...this.city.colliders, ...this.traffic.colliders];
+    const { position } = this.player;
+    this.traffic.update(dt, [new THREE.Vector2(position.x, position.z), ...this.fleet.live.flatMap((vehicle) => vehicle.points())]);
+    const colliders = this.nearbyColliders(position.x, position.z, 6);
     const now = performance.now() / 1000;
     this.player.update(
       dt,
@@ -148,15 +179,107 @@ export class Game {
       colliders,
     );
 
-    const { position, velocity } = this.player;
+    const { velocity } = this.player;
     this.avatar.root.position.copy(position);
     this.avatar.root.rotation.y = this.player.heading;
     this.avatar.update(dt, Math.hypot(velocity.x, velocity.z), this.player.crouching, !this.player.onGround);
 
-    this.rig.update(dt, position, this.player.height, this.city.colliders);
-    this.sky.position.copy(this.camera.position);
-    this.sun.position.copy(position).add(SUN_OFFSET);
-    this.sun.target.position.copy(position);
-    this.renderer.render(this.scene, this.camera);
+    const nearest = this.player.onGround ? this.fleet.nearest(position.x, position.z) : null;
+    if (nearest && interact) {
+      this.enter(nearest);
+      return;
+    }
+    this.setPrompt(nearest ? `E  Drive the ${nearest.spec.name}` : '');
+    this.rig.scale = 1;
+    this.rig.update(dt, position, this.player.height, this.grid.near(position.x, position.z, 16));
+  }
+
+  private stepDriving(dt: number, vehicle: Vehicle, interact: boolean) {
+    const move = this.input.move();
+    vehicle.drive(dt, { throttle: move.y, steer: move.x, handbrake: this.input.handbrake() }, this.world);
+    this.traffic.update(dt, this.fleet.live.flatMap((other) => other.points()));
+    this.player.position.set(vehicle.x, vehicle.y, vehicle.z);
+
+    const slow = Math.abs(vehicle.speed) < EXIT_SPEED;
+    if (interact && slow && this.exit(vehicle)) return;
+    this.setPrompt(slow ? 'E  Get out' : '');
+    this.rig.follow(vehicle.heading, dt);
+    this.rig.scale = THREE.MathUtils.clamp((vehicle.spec.length / 2 + rearReach(vehicle.spec)) / 4, 1.3, 3.5);
+    this.rig.update(dt, this.player.position, vehicle.height, this.grid.near(vehicle.x, vehicle.z, 30));
+  }
+
+  private enter(vehicle: Vehicle) {
+    this.fleet.wake(vehicle);
+    this.driving = vehicle;
+    this.avatar.root.visible = false;
+  }
+
+  private exit(vehicle: Vehicle): boolean {
+    const { spec, heading } = vehicle;
+    const forward = new THREE.Vector2(Math.sin(heading), Math.cos(heading));
+    const left = new THREE.Vector2(Math.cos(heading), -Math.sin(heading));
+    const reach = spec.width / 2 + 0.7;
+    const candidates = [
+      left.clone().multiplyScalar(reach).addScaledVector(forward, spec.frontAxle * 0.5),
+      left.clone().multiplyScalar(-reach).addScaledVector(forward, spec.frontAxle * 0.5),
+      forward.clone().multiplyScalar(spec.length / 2 + 0.9),
+      forward.clone().multiplyScalar(-rearReach(spec) - 0.9),
+    ];
+    const colliders = this.nearbyColliders(vehicle.x, vehicle.z, rearReach(spec) + 4);
+    const spot = new THREE.Vector3();
+    for (const offset of candidates) {
+      const x = vehicle.x + offset.x;
+      const z = vehicle.z + offset.y;
+      spot.set(x, this.groundAt(x, z, vehicle.y + 0.3), z);
+      if (this.player.fits(spot, colliders)) break;
+      spot.set(vehicle.x, vehicle.y + vehicle.height, vehicle.z);
+    }
+    vehicle.speed = 0;
+    vehicle.steer = 0;
+    this.driving = null;
+    this.player.placeAt(spot, heading);
+    this.avatar.root.visible = true;
+    return true;
+  }
+
+  private nearbyColliders(x: number, z: number, reach: number): THREE.Box3[] {
+    return [
+      ...this.grid.near(x, z, reach),
+      ...this.fleet.colliders(x, z, reach),
+      ...this.traffic.colliders,
+    ];
+  }
+
+  private vehicleBlocked(vehicle: Vehicle): boolean {
+    const others = [...this.fleet.all, ...this.traffic.vehicles];
+    const scratch: THREE.Box3[] = [];
+    for (const rect of vehicle.rects) {
+      scratch.length = 0;
+      for (const box of this.grid.near(rect.x, rect.z, Math.hypot(rect.hx, rect.hz), scratch)) {
+        if (box.max.y <= vehicle.y + 0.35 || box.min.y >= vehicle.y + vehicle.height) continue;
+        if (rectsOverlap(rect, boxRect(box))) return true;
+      }
+      for (const other of others) {
+        if (other === vehicle || Math.abs(other.x - rect.x) > 30 || Math.abs(other.z - rect.z) > 30) continue;
+        if (other.rects.some((theirs) => rectsOverlap(rect, theirs))) return true;
+      }
+    }
+    return false;
+  }
+
+  /** The top of whatever low surface (road, curb, ramp) is under a point, ignoring anything too tall to drive up. */
+  private groundAt(x: number, z: number, y: number): number {
+    let ground = 0;
+    for (const box of this.grid.query(x, z, x, z)) {
+      if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z) continue;
+      if (box.max.y <= y + 0.4 && box.max.y > ground) ground = box.max.y;
+    }
+    return ground;
+  }
+
+  private setPrompt(text: string) {
+    if (text === this.prompt) return;
+    this.prompt = text;
+    this.onPrompt(text);
   }
 }

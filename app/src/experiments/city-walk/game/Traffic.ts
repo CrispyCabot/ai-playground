@@ -1,42 +1,52 @@
 import * as THREE from 'three';
 import { BLOCKS, LANE_OFFSET, roadCenter } from './layout.js';
-import { createRandom, pick } from './random.js';
-import { CAR_COLORS, CAR_LENGTH, carColliders, createCar } from './vehicles.js';
+import { createRandom, pick, type Random } from './random.js';
+import { vehicleSpec } from './vehicles/kinds.js';
+import { Vehicle } from './vehicles/Vehicle.js';
+import type { VehicleKind } from './vehicles/VehicleSpec.js';
 
 const CRUISE_SPEED = 9;
-const STOP_DISTANCE = 8;
+const STOP_DISTANCE = 6;
+const KINDS: VehicleKind[] = ['sedan', 'sedan', 'suv', 'suv', 'pickup', 'boxTruck', 'bus'];
 
 class MovingCar {
-  readonly mesh: THREE.Group;
-  readonly colliders: [THREE.Box3, THREE.Box3];
+  readonly vehicle: Vehicle;
   readonly position = new THREE.Vector3();
   readonly direction = new THREE.Vector3();
   speed = CRUISE_SPEED;
   private target = 0;
+  private heading = 0;
 
   constructor(
-    color: string,
+    kind: VehicleKind,
+    random: Random,
     private readonly route: THREE.Vector3[],
     start: number,
   ) {
-    this.mesh = createCar(color);
+    const spec = vehicleSpec(kind);
+    this.vehicle = new Vehicle(spec, pick(random, spec.colors));
+    this.vehicle.build(false);
     this.target = start % route.length;
     const previous = route[(this.target + route.length - 1) % route.length];
     const next = route[this.target];
     if (!previous || !next) throw new Error('route needs points');
     this.position.lerpVectors(previous, next, 0.5);
     this.direction.subVectors(next, previous).normalize();
-    this.mesh.rotation.y = Math.atan2(this.direction.x, this.direction.z);
-    this.colliders = carColliders(this.position, Math.abs(this.direction.x) > 0.5);
+    this.heading = Math.atan2(this.direction.x, this.direction.z);
+    this.vehicle.setPose(this.position.x, this.position.z, this.heading);
   }
 
-  /** True when a point sits in this car's lane just ahead of it. */
-  ahead(point: THREE.Vector3, distance: number): boolean {
-    const dx = point.x - this.position.x;
-    const dz = point.z - this.position.z;
-    const along = dx * this.direction.x + dz * this.direction.z;
+  get length(): number {
+    return this.vehicle.spec.length;
+  }
+
+  /** True when a point sits in this car's lane just ahead of its bumper. */
+  ahead(x: number, z: number, distance: number): boolean {
+    const dx = x - this.position.x;
+    const dz = z - this.position.z;
+    const along = dx * this.direction.x + dz * this.direction.z - this.length / 2;
     const across = Math.abs(dx * -this.direction.z + dz * this.direction.x);
-    return along > 0 && along < distance && across < 1.8;
+    return along > -0.5 && along < distance && across < this.vehicle.spec.width / 2 + 1.1;
   }
 
   update(dt: number, mustStop: boolean) {
@@ -60,12 +70,8 @@ class MovingCar {
     }
 
     const heading = Math.atan2(this.direction.x, this.direction.z);
-    const turn = Math.atan2(Math.sin(heading - this.mesh.rotation.y), Math.cos(heading - this.mesh.rotation.y));
-    this.mesh.rotation.y += turn * Math.min(1, dt * 6);
-    this.mesh.position.copy(this.position);
-    const [body, cabin] = carColliders(this.position, Math.abs(this.direction.x) > 0.5);
-    this.colliders[0].copy(body);
-    this.colliders[1].copy(cabin);
+    this.heading += Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading)) * Math.min(1, dt * 6);
+    this.vehicle.setPose(this.position.x, this.position.z, this.heading);
   }
 }
 
@@ -106,26 +112,28 @@ export class Traffic {
       for (const clockwise of [true, false]) {
         const route = loop(from, to, clockwise);
         for (let n = 0; n < count; n++) {
-          const car = new MovingCar(pick(random, CAR_COLORS), route, n + (clockwise ? 0 : 2));
-          car.mesh.traverse((child) => {
-            if (child instanceof THREE.Mesh) child.castShadow = true;
-          });
+          const car = new MovingCar(pick(random, KINDS), random, route, n + (clockwise ? 0 : 2));
           this.cars.push(car);
-          this.group.add(car.mesh);
+          if (car.vehicle.object) this.group.add(car.vehicle.object);
         }
       }
     }
   }
 
-  get colliders(): THREE.Box3[] {
-    return this.cars.flatMap((car) => car.colliders);
+  get vehicles(): Vehicle[] {
+    return this.cars.map((car) => car.vehicle);
   }
 
-  update(dt: number, player: THREE.Vector3) {
+  get colliders(): THREE.Box3[] {
+    return this.cars.flatMap((car) => car.vehicle.colliders);
+  }
+
+  /** obstacles are ground points (x, z) that cars must not drive into. */
+  update(dt: number, obstacles: readonly THREE.Vector2[]) {
     for (const car of this.cars) {
       const blocked =
-        car.ahead(player, STOP_DISTANCE) ||
-        this.cars.some((other) => other !== car && car.ahead(other.position, CAR_LENGTH + 3.5));
+        obstacles.some((point) => car.ahead(point.x, point.y, STOP_DISTANCE)) ||
+        this.cars.some((other) => other !== car && car.ahead(other.position.x, other.position.z, other.length / 2 + 3));
       car.update(dt, blocked);
     }
   }

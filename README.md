@@ -12,8 +12,9 @@ each one opens at `/<slug>`.
 ## Experiments
 
 - **City Walk** (`/city-walk`): a third-person walk around a small city, built
-  with Three.js. Walk, sprint, jump and crouch, with traffic that stops for you
-  and a day and night toggle.
+  with Three.js. Walk, sprint, jump and crouch, get into any parked car, SUV,
+  pickup, box truck, bus or semi (with or without a trailer) and drive it,
+  with traffic that stops for you and a day and night toggle.
 
 ## Developing
 
@@ -28,10 +29,12 @@ npm run build
 
 ## Adding an experiment
 
-1. Put its code under `app/src/experiments/<slug>/`, with a default-exported
-   React component.
-2. Add an entry to `app/src/experiments/registry.ts` with a preview image in
-   `app/src/assets/`.
+1. Put everything it needs under `app/src/experiments/<slug>/`: a
+   default-exported React component, its own CSS file, its preview image and
+   any assets. Keep it self-contained so it can move to its own repo later.
+2. Add an entry to `app/src/experiments/registry.ts` pointing at that folder.
+
+This is a playground: changes merge straight to `main` once checks pass.
 
 ## Deploying
 
