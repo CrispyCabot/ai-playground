@@ -53,7 +53,8 @@ uses (`--cw-` variables), and `preview.svg` is its home-page card image.
   Buildings use canvas-generated facade textures (`textures.ts`) whose UVs are
   scaled so windows stay one bay per 3.2 m by 3.4 m; the emissive map lights a
   random set of windows at night. `bake.ts` then merges every plain mesh into
-  one mesh per material (about 40 draw calls); trees, lamps and road paint are
+  one mesh per material, in the root group's own space so a baked group can
+  still be moved (about 40 draw calls); trees, lamps and road paint are
   instanced. A seeded RNG (`random.ts`) keeps the city the same on every load.
 - `game/Player.ts`: an axis-aligned box resolved one axis at a time against
   the colliders. Steps up to 0.45 m (curbs, benches), coyote time and a jump

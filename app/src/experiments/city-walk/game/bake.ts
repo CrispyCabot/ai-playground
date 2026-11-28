@@ -13,13 +13,15 @@ function slice(geometry: THREE.BufferGeometry, start: number, count: number): TH
 /** Merges every plain mesh under root into one mesh per material, so a static scene costs a few draw calls. */
 export function bake(root: THREE.Group): void {
   root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert();
+  const local = new THREE.Matrix4();
   const buckets = new Map<string, { material: THREE.Material; castShadow: boolean; parts: THREE.BufferGeometry[] }>();
   const baked: THREE.Mesh[] = [];
 
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
     baked.push(object);
-    const geometry = (object.geometry as THREE.BufferGeometry).clone().applyMatrix4(object.matrixWorld);
+    const geometry = (object.geometry as THREE.BufferGeometry).clone().applyMatrix4(local.multiplyMatrices(toRoot, object.matrixWorld));
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
     const pieces: [THREE.Material, THREE.BufferGeometry][] = Array.isArray(object.material)
       ? geometry.groups.flatMap((group) => {
