@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import './CityWalk.css';
+import type { BallparkHud } from './game/ballpark/BallparkHud.js';
 import { Game } from './game/Game.js';
 import { TouchControls } from './TouchControls.js';
 
@@ -10,7 +11,9 @@ const KEYS: [string, string][] = [
   ['Shift', 'Sprint'],
   ['Space', 'Jump, or handbrake when driving'],
   ['C', 'Crouch (hold)'],
-  ['E', 'Get in or out of a vehicle'],
+  ['E', 'Get in or out, pick up or set down the bat, read the board'],
+  ['Left click', 'Hold to load a swing, let go to swing'],
+  ['1', 'Pick an option on the board'],
   ['Wheel', 'Zoom the camera'],
   ['N', 'Day or night'],
   ['Esc', 'Pause'],
@@ -24,6 +27,9 @@ export default function CityWalk() {
   const [playing, setPlaying] = useState(false);
   const [night, setNight] = useState(false);
   const [prompt, setPrompt] = useState('');
+  const [park, setPark] = useState<BallparkHud | null>(null);
+  const [call, setCall] = useState('');
+  const [homeRun, setHomeRun] = useState<number | null>(null);
 
   useEffect(() => {
     const element = container.current;
@@ -34,6 +40,7 @@ export default function CityWalk() {
       setNight(instance.night);
     };
     instance.onPrompt = setPrompt;
+    instance.onBallpark = setPark;
     instance.start();
     setGame(instance);
 
@@ -53,6 +60,22 @@ export default function CityWalk() {
     };
   }, []);
 
+  const callId = park?.callId ?? 0;
+  useEffect(() => {
+    if (!callId || !park) return;
+    setCall(park.call);
+    const timer = window.setTimeout(() => setCall(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [callId]);
+
+  const homeRunId = park?.homeRunId ?? 0;
+  useEffect(() => {
+    if (!homeRunId || !park) return;
+    setHomeRun(park.homeRunFeet);
+    const timer = window.setTimeout(() => setHomeRun(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [homeRunId]);
+
   const play = () => {
     if (touchDevice) setPlaying(true);
     else game?.canvas.requestPointerLock()?.catch(() => undefined);
@@ -64,8 +87,32 @@ export default function CityWalk() {
 
   return (
     <div className="game" ref={container}>
-      {game && touchDevice && playing && <TouchControls input={game.input} />}
-      {playing && prompt && <div className="game__prompt">{touchDevice ? prompt.replace(/^E\s+/, '') : prompt}</div>}
+      {game && touchDevice && playing && <TouchControls input={game.input} batting={park?.batting ?? false} />}
+      {playing && prompt && !park?.board && (
+        <div className="game__prompt">{touchDevice ? prompt.replace(/^E\s+/, '').replace('left click', 'Swing') : prompt}</div>
+      )}
+      {playing && park?.batting && park.power >= 0 && (
+        <div className="game__meter">
+          <div className="game__meter-fill" style={{ width: `${Math.round(park.power * 100)}%` }} />
+        </div>
+      )}
+      {playing && call && <div className="game__call">{call}</div>}
+      {playing && homeRun !== null && (
+        <div className="game__homerun">
+          <strong>HOME RUN!</strong>
+          <span>{homeRun} ft</span>
+        </div>
+      )}
+      {playing && park?.board && game && (
+        <div className="game__board">
+          <h2>Ballpark board</h2>
+          <button type="button" className="game__option" onClick={() => game.chooseBoard(1)}>
+            <kbd>1</kbd>
+            {park.practicing ? 'Stop batting practice' : 'Batting practice'}
+          </button>
+          <p>{touchDevice ? 'Tap Use to close.' : 'Press E to close.'}</p>
+        </div>
+      )}
       <div className="game__hud">
         <Link className="game__chip" to="/">
           AI Playground
@@ -81,7 +128,8 @@ export default function CityWalk() {
             <h1>City Walk</h1>
             <p>
               Explore the city on foot, or walk up to any parked car, truck or bus and drive it away. Traffic stops when
-              you get in its way, and the plaza next to the park has a crate climb and a low tunnel to crouch through.
+              you get in its way. Through the gate in the south wall there is a ballpark: grab the bat, read the board and
+              take batting practice.
             </p>
             {!touchDevice && (
               <dl className="game__keys">

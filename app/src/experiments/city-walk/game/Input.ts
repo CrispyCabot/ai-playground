@@ -16,10 +16,13 @@ export class Input {
   private zoomSteps = 0;
   private jumpAt = -Infinity;
   private interact = false;
+  private mouseSwing = false;
+  private digit: number | null = null;
   private touchMove = { x: 0, y: 0 };
   touchSprint = false;
   touchCrouch = false;
   touchBrake = false;
+  touchSwing = false;
   onToggleNight: () => void = () => {};
 
   constructor(private readonly element: HTMLElement) {
@@ -28,6 +31,8 @@ export class Input {
     window.addEventListener('blur', this.clear);
     document.addEventListener('mousemove', this.mouseMove);
     element.addEventListener('wheel', this.wheel, { passive: false });
+    element.addEventListener('mousedown', this.mouseDown);
+    window.addEventListener('mouseup', this.mouseUp);
   }
 
   dispose() {
@@ -36,6 +41,8 @@ export class Input {
     window.removeEventListener('blur', this.clear);
     document.removeEventListener('mousemove', this.mouseMove);
     this.element.removeEventListener('wheel', this.wheel);
+    this.element.removeEventListener('mousedown', this.mouseDown);
+    window.removeEventListener('mouseup', this.mouseUp);
   }
 
   /** x is right, y is forward, both in -1..1. */
@@ -85,6 +92,17 @@ export class Input {
     return this.held.has('Space') || this.touchBrake;
   }
 
+  swinging(): boolean {
+    return this.mouseSwing || this.touchSwing;
+  }
+
+  /** A number key pressed since the last call, 1 to 9. */
+  takeDigit(): number | null {
+    const digit = this.digit;
+    this.digit = null;
+    return digit;
+  }
+
   takeInteract(): boolean {
     const pressed = this.interact;
     this.interact = false;
@@ -115,6 +133,8 @@ export class Input {
     }
     if (event.code === 'KeyN' && !event.repeat) this.onToggleNight();
     if ((event.code === 'KeyE' || event.code === 'KeyF') && !event.repeat) this.pressInteract();
+    const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (digit && !event.repeat) this.digit = Number(digit);
     this.held.add(event.code);
   };
 
@@ -124,6 +144,15 @@ export class Input {
 
   private readonly clear = () => {
     this.held.clear();
+    this.mouseSwing = false;
+  };
+
+  private readonly mouseDown = (event: MouseEvent) => {
+    if (event.button === 0 && document.pointerLockElement === this.element) this.mouseSwing = true;
+  };
+
+  private readonly mouseUp = (event: MouseEvent) => {
+    if (event.button === 0) this.mouseSwing = false;
   };
 
   private readonly mouseMove = (event: MouseEvent) => {

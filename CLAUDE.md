@@ -92,9 +92,35 @@ uses (`--cw-` variables), and `preview.svg` is its home-page card image.
   back with the rig's length and swings behind it when the mouse is still. E
   under 4 m/s gets out on the driver's side, else the other side, behind, in
   front or on the roof.
+- `game/ballpark/`: a baseball field through a gate in the middle of the
+  south wall, home plate 24 m beyond it facing south. It starts as the
+  simplest level of a park meant to be upgraded towards a stadium later, so
+  `BallparkField.ts` builds each piece (skinned dirt infield and mound, chalk,
+  a 250 ft by 8 ft outfield fence with foul poles, side fences, a 6 m
+  backstop, the board, the bat rack) in field space (`field.ts`: origin at
+  home, +Z to centre field, +X to third base) and new pieces such as stands
+  or lights slot in the same way.
+  - `Ballpark.ts`: the bat (on the rack, carried in the right hand, or set
+    down wherever E is pressed), the board (E opens it, 1 toggles batting
+    practice), and the batter's box. Carrying the bat into the
+    right-handed box locks a stance and a camera behind the plate; walking
+    steps out, and the box has to be left before it locks again. While the
+    bat is carried an invisible wall closes the entrance.
+  - `BattingPractice.ts`: a pitcher (an `Avatar` in its own colours) throws
+    25 to 29 m/s pitches at a random spot in the zone while the batter is in
+    the stance. Holding left click loads power over 0.8 s, letting go swings,
+    and contact is 0.12 s after the release. Within 0.09 s of the ball
+    reaching the plate it is hit: timing sets quality, which with power sets
+    exit speed (up to 45 m/s) and launch angle, and early pulls to left.
+  - `flight.ts` works out the whole path at contact (gravity, drag, bounces,
+    rolling, the fence and the backstop) and classifies it as a home run,
+    fly ball, line drive, ground ball or foul. The path to the first bounce
+    is drawn with a ring where it lands and the distance in feet is called
+    out; a home run also fires `Fireworks.ts` over the fence and a banner.
 - Controls: WASD or arrows, mouse with pointer lock, Shift sprint, Space jump
-  or handbrake, C crouch (hold), E or F get in or out, wheel zoom, N day or
-  night, Esc pause. Touch adds a Use button.
+  or handbrake, C crouch (hold), E or F to use (vehicles, bat, board), 1 to
+  pick on the board, left click to swing, wheel zoom, N day or night, Esc
+  pause. Touch adds Use and, while batting, Swing.
 
 ## Infrastructure
 

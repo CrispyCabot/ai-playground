@@ -26,6 +26,9 @@ const SHOWCASE: [Curb, VehicleKind[]][] = [
   [{ road: 3, block: 3, side: -1, alongX: true }, ['semiTrailer']],
 ];
 
+/** Left empty so the gate to the ballpark stays open. */
+const KEEP_CLEAR: Curb[] = [{ road: BLOCKS, block: 2, side: 1, alongX: true }];
+
 function sameCurb(a: Curb, b: Curb): boolean {
   return a.road === b.road && a.block === b.block && a.side === b.side && a.alongX === b.alongX;
 }
@@ -56,7 +59,7 @@ export class Fleet {
         for (const side of [-1, 1]) {
           for (const alongX of [true, false]) {
             const curb = { road, block, side, alongX };
-            if (SHOWCASE.some(([taken]) => sameCurb(taken, curb))) continue;
+            if (SHOWCASE.some(([taken]) => sameCurb(taken, curb)) || KEEP_CLEAR.some((clear) => sameCurb(clear, curb))) continue;
             this.fillCurb(curb, null);
           }
         }
