@@ -86,7 +86,19 @@ export function TouchControls({ input }: TouchControlsProps) {
         >
           Crouch
         </button>
-        <button type="button" className="touch-button" onPointerDown={() => input.pressJump()}>
+        <button type="button" className="touch-button" onPointerDown={() => input.pressInteract()}>
+          Use
+        </button>
+        <button
+          type="button"
+          className="touch-button"
+          onPointerDown={() => {
+            input.pressJump();
+            input.touchBrake = true;
+          }}
+          onPointerUp={() => (input.touchBrake = false)}
+          onPointerCancel={() => (input.touchBrake = false)}
+        >
           Jump
         </button>
       </div>

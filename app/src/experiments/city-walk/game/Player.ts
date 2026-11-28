@@ -31,6 +31,21 @@ export class Player {
     return this.crouching ? CROUCH_HEIGHT : STAND_HEIGHT;
   }
 
+  placeAt(spot: THREE.Vector3, heading = this.heading) {
+    this.position.copy(spot);
+    this.velocity.set(0, 0, 0);
+    this.heading = heading;
+    this.crouching = false;
+  }
+
+  fits(spot: THREE.Vector3, colliders: readonly THREE.Box3[]): boolean {
+    const box = new THREE.Box3(
+      new THREE.Vector3(spot.x - HALF_WIDTH, spot.y + 0.05, spot.z - HALF_WIDTH),
+      new THREE.Vector3(spot.x + HALF_WIDTH, spot.y + STAND_HEIGHT, spot.z + HALF_WIDTH),
+    );
+    return !colliders.some((collider) => this.overlaps(collider, box));
+  }
+
   /** wishX/wishZ is the world-space direction to move in, already scaled to 0..1. */
   update(
     dt: number,

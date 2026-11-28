@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import cityWalkPreview from '../assets/city-walk-preview.svg';
+import cityWalkPreview from './city-walk/preview.svg';
 import type { Experiment } from './Experiment.js';
 
 export const experiments: Experiment[] = [

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import './CityWalk.css';
 import { Game } from './game/Game.js';
 import { TouchControls } from './TouchControls.js';
 
 const KEYS: [string, string][] = [
-  ['W A S D', 'Walk'],
+  ['W A S D', 'Walk, or drive and steer'],
   ['Mouse', 'Look around'],
   ['Shift', 'Sprint'],
-  ['Space', 'Jump'],
+  ['Space', 'Jump, or handbrake when driving'],
   ['C', 'Crouch (hold)'],
+  ['E', 'Get in or out of a vehicle'],
   ['Wheel', 'Zoom the camera'],
   ['N', 'Day or night'],
   ['Esc', 'Pause'],
@@ -21,6 +23,7 @@ export default function CityWalk() {
   const [game, setGame] = useState<Game | null>(null);
   const [playing, setPlaying] = useState(false);
   const [night, setNight] = useState(false);
+  const [prompt, setPrompt] = useState('');
 
   useEffect(() => {
     const element = container.current;
@@ -30,6 +33,7 @@ export default function CityWalk() {
       instance.setNight(!instance.night);
       setNight(instance.night);
     };
+    instance.onPrompt = setPrompt;
     instance.start();
     setGame(instance);
 
@@ -61,6 +65,7 @@ export default function CityWalk() {
   return (
     <div className="game" ref={container}>
       {game && touchDevice && playing && <TouchControls input={game.input} />}
+      {playing && prompt && <div className="game__prompt">{touchDevice ? prompt.replace(/^E\s+/, '') : prompt}</div>}
       <div className="game__hud">
         <Link className="game__chip" to="/">
           AI Playground
@@ -75,8 +80,8 @@ export default function CityWalk() {
           <div className="game__card">
             <h1>City Walk</h1>
             <p>
-              Explore the city on foot. Traffic stops when you step in front of it, and the plaza next to the park has
-              a crate climb and a low tunnel to crouch through.
+              Explore the city on foot, or walk up to any parked car, truck or bus and drive it away. Traffic stops when
+              you get in its way, and the plaza next to the park has a crate climb and a low tunnel to crouch through.
             </p>
             {!touchDevice && (
               <dl className="game__keys">
@@ -88,8 +93,8 @@ export default function CityWalk() {
                 ))}
               </dl>
             )}
-            {touchDevice && <p>Drag the left pad to walk and anywhere else to look around.</p>}
-            <button type="button" className="btn-primary" onClick={play} disabled={!game}>
+            {touchDevice && <p>Drag the left pad to walk or drive and anywhere else to look around. Tap Use beside a vehicle to get in.</p>}
+            <button type="button" className="game__play" onClick={play} disabled={!game}>
               {game ? 'Play' : 'Loading'}
             </button>
           </div>
