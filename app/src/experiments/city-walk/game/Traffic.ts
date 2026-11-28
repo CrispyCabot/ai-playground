@@ -76,14 +76,13 @@ class MovingCar {
 }
 
 /** A rectangular loop of road centre lines, offset into the right-hand lane for its direction. */
-function loop(from: number, to: number, clockwise: boolean): THREE.Vector3[] {
-  const a = roadCenter(from);
-  const b = roadCenter(to);
+function loop(west: number, east: number, north: number, south: number, clockwise: boolean): THREE.Vector3[] {
+  const [a, b, c, d] = [roadCenter(west), roadCenter(east), roadCenter(north), roadCenter(south)];
   const corners = [
-    new THREE.Vector3(a, 0, a),
-    new THREE.Vector3(b, 0, a),
-    new THREE.Vector3(b, 0, b),
-    new THREE.Vector3(a, 0, b),
+    new THREE.Vector3(a, 0, c),
+    new THREE.Vector3(b, 0, c),
+    new THREE.Vector3(b, 0, d),
+    new THREE.Vector3(a, 0, d),
   ];
   if (!clockwise) corners.reverse();
   const right = (from: THREE.Vector3, to: THREE.Vector3) => {
@@ -103,14 +102,14 @@ export class Traffic {
 
   constructor() {
     const random = createRandom(77);
-    const routes: [number, number, number][] = [
-      [0, BLOCKS, 3],
-      [1, BLOCKS - 1, 2],
-      [2, 3, 1],
+    const routes: [number, number, number, number, number][] = [
+      [0, BLOCKS, 0, BLOCKS, 3],
+      [1, BLOCKS - 1, 1, 3, 2],
+      [2, 3, 2, 3, 1],
     ];
-    for (const [from, to, count] of routes) {
+    for (const [west, east, north, south, count] of routes) {
       for (const clockwise of [true, false]) {
-        const route = loop(from, to, clockwise);
+        const route = loop(west, east, north, south, clockwise);
         for (let n = 0; n < count; n++) {
           const car = new MovingCar(pick(random, KINDS), random, route, n + (clockwise ? 0 : 2));
           this.cars.push(car);

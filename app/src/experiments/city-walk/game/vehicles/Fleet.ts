@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS, PARKING_OFFSET, blockCenter, roadCenter } from '../layout.js';
+import { BLOCKS, PARKING_OFFSET, blockCenter, inBallparkLot, roadCenter } from '../layout.js';
 import { createRandom, pick, type Random } from '../random.js';
 import { FleetMesh } from './FleetMesh.js';
 import { VEHICLE_KINDS, rearReach, vehicleSpec } from './kinds.js';
@@ -22,12 +22,12 @@ interface Curb {
 
 const SHOWCASE: [Curb, VehicleKind[]][] = [
   [{ road: 3, block: 2, side: -1, alongX: true }, ['sedan', 'suv', 'pickup', 'boxTruck']],
-  [{ road: 3, block: 2, side: 1, alongX: true }, ['semi', 'bus']],
+  [{ road: 3, block: 3, side: 1, alongX: true }, ['semi', 'bus']],
   [{ road: 3, block: 3, side: -1, alongX: true }, ['semiTrailer']],
 ];
 
-/** Left empty so the gate to the ballpark stays open. */
-const KEEP_CLEAR: Curb[] = [{ road: BLOCKS, block: 2, side: 1, alongX: true }];
+/** Left empty in front of the ballpark entrance. */
+const KEEP_CLEAR: Curb[] = [{ road: 3, block: 2, side: 1, alongX: true }];
 
 function sameCurb(a: Curb, b: Curb): boolean {
   return a.road === b.road && a.block === b.block && a.side === b.side && a.alongX === b.alongX;
@@ -107,6 +107,7 @@ export class Fleet {
     const heading = curb.alongX ? curb.side * (Math.PI / 2) : curb.side > 0 ? Math.PI : 0;
     const forward = curb.alongX ? Math.sin(heading) : Math.cos(heading);
     const centre = blockCenter(curb.block);
+    if (curb.alongX ? inBallparkLot(centre, across) : inBallparkLot(across, centre)) return;
     let cursor = -SEGMENT;
     const queue = kinds ? [...kinds] : null;
     const gap = queue ? SHOWCASE_GAP : GAP;

@@ -4,12 +4,14 @@ import {
   BLOCK_SIZE,
   CITY_HALF,
   CURB_HEIGHT,
+  BALLPARK_LOT,
   PARK_BLOCK,
   PLAZA_BLOCK,
   ROAD_WIDTH,
-  SOUTH_GATE,
   blockCenter,
   roadCenter,
+  inBallparkBlocks,
+  inBallparkLot,
 } from './layout.js';
 import { bake } from './bake.js';
 import { between, createRandom, pick, type Random } from './random.js';
@@ -85,8 +87,9 @@ export class City {
     this.buildGround();
     this.buildRoadMarkings();
     for (let i = 0; i < BLOCKS; i++) {
-      for (let j = 0; j < BLOCKS; j++) this.buildBlock(i, j);
+      for (let j = 0; j < BLOCKS; j++) if (!inBallparkBlocks(i, j)) this.buildBlock(i, j);
     }
+    this.buildBallparkLot();
     this.buildBoundary();
     this.buildTrees();
     this.buildLamps();
@@ -138,6 +141,26 @@ export class City {
     this.add(field, false);
   }
 
+  /** The merged blocks under the ballpark: a sidewalk round the edge and grass inside. */
+  private buildBallparkLot() {
+    const { x0, x1, z0, z1 } = BALLPARK_LOT;
+    const width = x1 - x0;
+    const depth = z1 - z0;
+    const pavement = this.pavementMaterial.clone();
+    const tiles = this.pavementMaterial.map?.clone() ?? null;
+    if (tiles) {
+      tiles.repeat.set(width / 2, depth / 2);
+      tiles.needsUpdate = true;
+    }
+    pavement.map = tiles;
+    this.box(pavement, (x0 + x1) / 2, (z0 + z1) / 2, width, depth, 0, CURB_HEIGHT);
+    const grass = grassTexture();
+    grass.repeat.set(width / 8, depth / 8);
+    const lawn = new THREE.Mesh(flat(new THREE.PlaneGeometry(width - 5, depth - 5)), new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }));
+    lawn.position.set((x0 + x1) / 2, CURB_HEIGHT + 0.004, (z0 + z1) / 2);
+    this.add(lawn, false);
+  }
+
   private buildRoadMarkings() {
     const lines: THREE.Matrix4[] = [];
     const stripes: THREE.Matrix4[] = [];
@@ -170,8 +193,9 @@ export class City {
 
     const paint = standard('#ece7d6', { roughness: 0.7 });
     const instanced = (geometry: THREE.PlaneGeometry, matrices: THREE.Matrix4[]) => {
-      const mesh = new THREE.InstancedMesh(flat(geometry), paint, matrices.length);
-      matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+      const open = matrices.filter((matrix) => !inBallparkLot(matrix.elements[12], matrix.elements[14]));
+      const mesh = new THREE.InstancedMesh(flat(geometry), paint, open.length);
+      open.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
       mesh.receiveShadow = true;
       this.group.add(mesh);
     };
@@ -447,13 +471,9 @@ export class City {
   private buildBoundary() {
     const edge = CITY_HALF + 0.4;
     const length = CITY_HALF * 2 + 1.6;
-    const [gateWest, gateEast] = SOUTH_GATE;
-    const westLength = gateWest + edge + 0.8;
-    const eastLength = edge + 0.8 - gateEast;
     const walls: [number, number, number, number][] = [
       [0, -edge, length, 0.8],
-      [gateWest - westLength / 2, edge, westLength, 0.8],
-      [gateEast + eastLength / 2, edge, eastLength, 0.8],
+      [0, edge, length, 0.8],
       [-edge, 0, 0.8, length],
       [edge, 0, 0.8, length],
     ];
@@ -467,7 +487,6 @@ export class City {
       const side = n % 4;
       const x = side < 2 ? along : side === 2 ? -out : out;
       const z = side < 2 ? (side === 0 ? -out : out) : along;
-      if (side === 1 && Math.abs(x) < 75) continue;
       this.trees.push(new THREE.Vector3(x, 0, z));
     }
   }

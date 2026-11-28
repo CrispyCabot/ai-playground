@@ -147,6 +147,24 @@
   color: var(--cw-accent-ink);
 }
 
+.game__map {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .game__map {
+    width: 120px;
+    height: 120px;
+  }
+}
+
 .game__prompt {
   position: absolute;
   left: 50%;

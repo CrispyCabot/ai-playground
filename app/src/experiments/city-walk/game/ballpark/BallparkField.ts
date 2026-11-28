@@ -10,12 +10,12 @@ import {
   BOARD,
   ENTRANCE,
   FENCE_HEIGHT,
-  FENCE_RADIUS,
-  FENCE_SPREAD,
+  FIELD_HALF_WIDTH,
   FOUL_ANGLE,
   HOME,
   MOUND,
-  fenceEnd,
+  fenceLine,
+  foulPole,
 } from './field.js';
 
 const COLLIDER_HEIGHT = 4;
@@ -52,8 +52,8 @@ function boardTexture(): THREE.CanvasTexture {
 }
 
 /**
- * The static ballpark south of the city: a skinned dirt infield, a 250 ft fence, the backstop, the board and
- * the bat rack. Everything is built in field space and moved to HOME, so later upgrades (stands, lights,
+ * The static ballpark on its city lot: a skinned dirt infield, a 250 ft fence squared off by the lot's sides,
+ * the backstop, the board and the bat rack. Everything is built in field space and moved to HOME, so later upgrades (stands, lights,
  * a scoreboard) can add pieces the same way.
  */
 export class BallparkField {
@@ -81,8 +81,8 @@ export class BallparkField {
 
   private solid(x0: number, z0: number, x1: number, z1: number, top: number, keep = true, bottom = 0): THREE.Box3 {
     const box = new THREE.Box3(
-      new THREE.Vector3(Math.min(x0, x1) + HOME.x, bottom, Math.min(z0, z1) + HOME.z),
-      new THREE.Vector3(Math.max(x0, x1) + HOME.x, top, Math.max(z0, z1) + HOME.z),
+      new THREE.Vector3(Math.min(x0, x1) + HOME.x, bottom + HOME.y, Math.min(z0, z1) + HOME.z),
+      new THREE.Vector3(Math.max(x0, x1) + HOME.x, top + HOME.y, Math.max(z0, z1) + HOME.z),
     );
     if (keep) this.colliders.push(box);
     return box;
@@ -133,7 +133,8 @@ export class BallparkField {
       Array.from({ length: 40 }, (_, n) => new THREE.Vector2(Math.sin((n / 40) * Math.PI * 2) * 6.5, Math.cos((n / 40) * Math.PI * 2) * 6.5)),
       this.dirt,
     );
-    this.strip(new THREE.Vector2(ENTRANCE[0] + 3 - HOME.x, BACKSTOP_Z), new THREE.Vector2(-HOME.x, -HOME.z + 142), 3, this.dirt, GROUND_Y);
+    const path = (ENTRANCE[0] + ENTRANCE[1]) / 2;
+    this.strip(new THREE.Vector2(path, BACKSTOP_Z + 1.5), new THREE.Vector2(path, BACKSTOP_Z - 3), 3, this.dirt, GROUND_Y);
 
     this.mesh(new THREE.CylinderGeometry(2.4, 2.74, 0.25, 32), this.dirt, 0, 0.125, MOUND, false);
     this.solid(-1.8, MOUND - 1.8, 1.8, MOUND + 1.8, 0.25);
@@ -158,8 +159,7 @@ export class BallparkField {
     }
 
     for (const side of [-1, 1]) {
-      const end = new THREE.Vector2(side * Math.sin(FOUL_ANGLE) * FENCE_RADIUS, Math.cos(FOUL_ANGLE) * FENCE_RADIUS);
-      this.strip(new THREE.Vector2(0, 0), end, 0.08, this.chalk);
+      this.strip(new THREE.Vector2(0, 0), foulPole(side), 0.08, this.chalk);
       const { x0, x1, z0, z1 } = BATTERS_BOX;
       const [a, b] = side > 0 ? [x0, x1] : [-x1, -x0];
       this.strip(new THREE.Vector2(a, z0), new THREE.Vector2(a, z1), 0.06, this.chalk);
@@ -190,19 +190,15 @@ export class BallparkField {
   }
 
   private buildFence() {
-    const arc: THREE.Vector2[] = [];
-    for (let n = 0; n <= 50; n++) {
-      const angle = -FENCE_SPREAD + (2 * FENCE_SPREAD * n) / 50;
-      arc.push(new THREE.Vector2(Math.sin(angle) * FENCE_RADIUS, Math.cos(angle) * FENCE_RADIUS));
-    }
-    this.fenceRun(arc, FENCE_HEIGHT);
-    this.fenceRun([new THREE.Vector2(ENTRANCE[1], BACKSTOP_Z), fenceEnd(1)], FENCE_HEIGHT);
-    this.fenceRun([new THREE.Vector2(-BACKSTOP_HALF, BACKSTOP_Z), new THREE.Vector2(-ENTRANCE[1], BACKSTOP_Z), fenceEnd(-1)], FENCE_HEIGHT);
+    this.fenceRun(fenceLine(), FENCE_HEIGHT);
+    const corner = (side: number) => new THREE.Vector2(side * FIELD_HALF_WIDTH, BACKSTOP_Z);
+    this.fenceRun([new THREE.Vector2(ENTRANCE[1], BACKSTOP_Z), corner(1), foulPole(1)], FENCE_HEIGHT);
+    this.fenceRun([new THREE.Vector2(-BACKSTOP_HALF, BACKSTOP_Z), corner(-1), foulPole(-1)], FENCE_HEIGHT);
 
     const pole = new THREE.CylinderGeometry(0.12, 0.15, 9, 10);
     for (const side of [-1, 1]) {
-      const r = FENCE_RADIUS + 0.2;
-      this.mesh(pole, this.cap, side * Math.sin(FOUL_ANGLE) * r, 4.5, Math.cos(FOUL_ANGLE) * r);
+      const spot = foulPole(side);
+      this.mesh(pole, this.cap, spot.x - side * 0.2, 4.5, spot.y + 0.2);
     }
   }
 
