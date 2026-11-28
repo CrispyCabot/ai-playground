@@ -13,9 +13,15 @@ export function ExperimentCard({ experiment }: ExperimentCardProps) {
             <li key={tag}>{tag}</li>
           ))}
         </ul>
-        <Link className="btn-primary" to={`/${experiment.slug}`}>
-          Open
-        </Link>
+        {experiment.movedTo ? (
+          <a className="btn-primary" href={experiment.movedTo}>
+            Open
+          </a>
+        ) : (
+          <Link className="btn-primary" to={`/${experiment.slug}`}>
+            Open
+          </Link>
+        )}
       </div>
     </article>
   );

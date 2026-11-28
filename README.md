@@ -11,13 +11,10 @@ each one opens at `/<slug>`.
 
 ## Experiments
 
-- **City Walk** (`/city-walk`): a third-person walk around a small city, built
-  with Three.js. Walk, sprint, jump and crouch, get into any parked car, SUV,
-  pickup, box truck, bus or semi (with or without a trailer) and drive it,
-  with traffic that stops for you, handbrake drifting, a minimap with a
-  compass and a day and night toggle. Just south of the park is a dirt
-  ballpark filling a city lot: pick up the bat, start batting practice from
-  the board and time your swings for a home run.
+There are no experiments here right now. City Walk grew into
+[Open World Baseball Sim](https://open-world-baseball-sim.chrisbridewell.dev)
+and moved to its own repo, `CrispyCabot/open-world-baseball-sim`; its card and
+the old `/city-walk` route point there.
 
 ## Developing
 
