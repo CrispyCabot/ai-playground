@@ -1,3 +1,5 @@
+import { ConsentSettingsButton } from '@chrisbridewell/analytics';
+import { analyticsBuiltIn } from '../components/Analytics.js';
 import { ExperimentCard } from '../components/ExperimentCard.js';
 import { experiments } from '../experiments/registry.js';
 
@@ -15,6 +17,7 @@ export function Home() {
       </div>
       <footer className="footer">
         <a href="https://chrisbridewell.dev">chrisbridewell.dev</a>
+        {analyticsBuiltIn && <ConsentSettingsButton className="footer__button" />}
       </footer>
     </main>
   );

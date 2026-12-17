@@ -157,11 +157,32 @@ h2 {
   text-align: center;
   font-size: 0.85rem;
   border-top: var(--border-width) solid var(--border);
+  display: flex;
+  justify-content: center;
+  gap: 16px;
 }
 
 .footer a {
   color: var(--text-soft);
   text-decoration: none;
+}
+
+.footer__button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cbc-banner {
+  --cba-accent: var(--accent);
+  --cba-accent-ink: var(--accent-ink);
+  --cba-surface: var(--surface);
+  --cba-text: var(--text);
+  --cba-border: var(--border);
+  --cba-radius: var(--radius);
 }
 
 @media (max-width: 480px) {

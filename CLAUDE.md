@@ -70,3 +70,14 @@ in place of `component`: its card's Open button links there and its old route
 - `npm run typecheck`
 - `npm run build`
 - `cd infrastructure && npx cdk synth --quiet`
+
+## Analytics
+
+Google Analytics runs behind an opt-in consent banner from `@chrisbridewell/analytics`
+(chrisbridewell-infrastructure `packages/analytics`), wired in
+`app/src/components/Analytics.tsx`. Nothing loads and no cookie is set until the
+visitor presses Accept. It is off unless the `GA_MEASUREMENT_ID` Actions variable is
+set; the deploy passes it as `VITE_GA_MEASUREMENT_ID`. Home and each registry slug are
+logged as screens, so a new experiment is tracked with no extra step and experiments
+never import analytics themselves. Cookie settings in the footer reopens the banner.
+The shared privacy policy's "Analytics and cookies" section covers this site.

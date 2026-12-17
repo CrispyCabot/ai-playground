@@ -49,6 +49,8 @@ jobs:
 
       - name: Build site
         run: npm run build --workspace @aip/app
+        env:
+          VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
 
       - name: Publish
         run: |
